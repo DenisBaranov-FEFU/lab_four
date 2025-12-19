@@ -1,0 +1,53 @@
+#!/bin/bash
+
+PATTERNS=(
+    '-----BEGIN PRIVATE KEY-----'
+    '-----BEGIN RSA PRIVATE KEY-----'
+    '-----BEGIN OPENSSH PRIVATE KEY-----'
+    'AKIA[0-9A-Z]{16}'               # AWS Access Key
+    'ghp_[A-Za-z0-9]{36}'            # GitHub PAT (new format)
+    'xoxb-[0-9a-zA-Z]{10,48}'        # Slack Bot Token
+    'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'  # JWT
+    'password\s*=\s*.+'
+    'token\s*:\s*.+'
+)
+
+echo "Pre-push hook: checking commits for secrets..."
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    # Если удаляем ветку — пропускаем
+    if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+        continue
+    fi
+
+    # Определяем диапазон коммитов для проверки
+    if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+        RANGE="$local_sha"
+    else
+        RANGE="$remote_sha..$local_sha"
+    fi
+
+    COMMITS=$(git rev-list "$RANGE" 2>/dev/null)
+    if [ -z "$COMMITS" ]; then
+        continue
+    fi
+
+    for commit in $COMMITS; do
+        DIFF=$(git show "$commit" --pretty="" 2>/dev/null)
+        if [ -z "$DIFF" ]; then
+            continue
+        fi
+
+        for pattern in "${PATTERNS[@]}"; do
+            if echo "$DIFF" | grep -P -q "$pattern"; then
+                echo "Найден секрет в коммите $commit"
+                echo "Шаблон: $pattern"
+                echo "Push остановлен. Удалите секрет перед отправкой."
+                exit 1
+            fi
+        done
+    done
+done
+
+echo "Pre-push проверка пройдена."
+exit 0

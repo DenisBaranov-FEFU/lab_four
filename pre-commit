@@ -1,0 +1,26 @@
+#!/bin/bash
+set -e
+
+echo "🔍 Проверка staged-изменений на наличие секретов..."
+
+SECRET_PATTERNS=(
+  "AKIA[0-9A-Z]{16}"
+  "sk_live_[0-9a-zA-Z]{24,32}"
+  "AIza[0-9A-Za-z_-]{35}"
+  "-----BEGIN (RSA|OPENSSH) PRIVATE KEY-----"
+)
+
+# Проверяем только staged diff
+DIFF=$(git diff --cached)
+
+for PATTERN in "${SECRET_PATTERNS[@]}"; do
+  if echo "$DIFF" | grep -E -q "$PATTERN"; then
+    echo "❌ Найден возможный секрет!"
+    echo "   Паттерн: $PATTERN"
+    echo "   Коммит отменён."
+    exit 1
+  fi
+done
+
+echo "✅ Проверка пройдена"
+exit 0

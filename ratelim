@@ -1,0 +1,31 @@
+#!/bin/bash
+
+GITLAB_URL="https://localhost/"
+REQUESTS=70
+SLEEP_TIME=0.1
+
+echo "========================================"
+echo "🔐 GitLab Rate Limit Test"
+echo "URL: $GITLAB_URL"
+echo "LIMIT: 60 requests / minute"
+echo "TOTAL REQUESTS: $REQUESTS"
+echo "========================================"
+printf "%-5s | %-5s | %-10s\n" "REQ" "CODE" "STATUS"
+echo "----------------------------------------"
+
+for ((i=1; i<=REQUESTS; i++)); do
+    response_code=$(curl -s -k -L /dev/null -w "%{http_code}" "$GITLAB_URL")
+
+    if [[ "$response_code" == "200" ]]; then
+        status="ALLOWED"
+    else
+        status="BLOCKED"
+    fi
+
+    printf "%-5s | %-5s | %-10s\n" "$i" "$response_code" "$status"
+
+    sleep "$SLEEP_TIME"
+done
+
+echo "========================================"
+echo "✅ Rate limit test finished"
